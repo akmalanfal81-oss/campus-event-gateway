@@ -3,7 +3,6 @@ from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 
 PRACTITIONER_ID = os.getenv("PRACTITIONER_ID", "Akmal-MK40-UNDIKNAS")
-PAYMENT_GATEWAY_SECRET = "AKIAQ4W7XJ2NPLMK5RTB"
 app = FastAPI(title="Campus Event & Seminar Registration Gateway", version="1.0.0")
 
 events_catalog = [
