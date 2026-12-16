@@ -1,0 +1,108 @@
+name: DevSecOps Security Scanning Gates (Lab 7 - Sub-CPMK721)
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  # ===================================================================
+  # GATE 1: SECRET LEAK DETECTION (GITLEAKS)
+  # ===================================================================
+  secret-leak-gate:
+    name: Gate 1 - Secret Detection (Gitleaks)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Full Commit History
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Scan Repository History for Leaked Secrets
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_ENABLE_UPLOAD_ARTIFACT: true
+
+  # ===================================================================
+  # GATE 2: SAST & DOCKERFILE MISCONFIGURATION SCAN (TRIVY FS)
+  # ===================================================================
+  sast-config-gate:
+    name: Gate 2 - SAST & Misconfig Scan (Trivy FS)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Source Code
+        uses: actions/checkout@v4
+
+      - name: Run Trivy Filesystem & Misconfig Audit
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          scan-type: 'fs'
+          scan-ref: '.'
+          scanners: 'vuln,misconfig'
+          format: 'json'
+          output: 'trivy-fs-report.json'
+          severity: 'HIGH,CRITICAL'
+          exit-code: '1'
+
+      - name: Archive Trivy FS Audit Report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: trivy-fs-audit-artifacts
+          path: trivy-fs-report.json
+
+  # ===================================================================
+  # GATE 3: CONTAINER IMAGE VULNERABILITY SCAN (TRIVY IMAGE)
+  # ===================================================================
+  container-image-gate:
+    name: Gate 3 - Container Image CVE Gate (Trivy)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Source Code
+        uses: actions/checkout@v4
+
+      - name: Build Docker Image
+        run: docker build -t campus-event-gateway:${{ github.sha }} .
+
+      - name: Trivy Image Scan (JSON report + gate)
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: 'campus-event-gateway:${{ github.sha }}'
+          format: 'json'
+          output: 'trivy-image-report.json'
+          severity: 'HIGH,CRITICAL'
+          ignore-unfixed: true
+          exit-code: '1'
+
+      - name: Trivy Image Scan (SARIF report)
+        if: always()
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: 'campus-event-gateway:${{ github.sha }}'
+          format: 'sarif'
+          output: 'trivy-image-report.sarif'
+          severity: 'HIGH,CRITICAL'
+          limit-severities-for-sarif: true
+          ignore-unfixed: true
+          exit-code: '1'
+
+      - name: Archive Trivy Image Audit Reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: trivy-image-audit-artifacts
+          path: |
+            trivy-image-report.json
+            trivy-image-report.sarif
+
+      - name: Upload SARIF to GitHub Security
+        if: always()
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: trivy-image-report.sarif
