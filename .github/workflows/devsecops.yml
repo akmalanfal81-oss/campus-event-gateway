@@ -50,6 +50,9 @@ jobs:
           severity: 'HIGH,CRITICAL'
           exit-code: '1'
 
+      - name: Semgrep SAST (Python source)
+        run: pipx run semgrep --config auto --error app/
+
       - name: Archive Trivy FS Audit Report
         if: always()
         uses: actions/upload-artifact@v4
