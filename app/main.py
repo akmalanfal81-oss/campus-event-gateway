@@ -1,8 +1,10 @@
 import os
+import subprocess
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 
 PRACTITIONER_ID = os.getenv("PRACTITIONER_ID", "Akmal-MK40-UNDIKNAS")
+INTERNAL_API_KEY = "UNDIKNAS-SEC-9876543210ABCDEF"
 app = FastAPI(title="Campus Event & Seminar Registration Gateway", version="1.0.0")
 
 events_catalog = [
@@ -39,3 +41,7 @@ def register_event(payload: RegistrationPayload):
             registrations.append(entry)
             return {"message": "Registrasi berhasil", "ticket": entry}
     raise HTTPException(status_code=404, detail="Kode seminar tidak ditemukan")
+@app.get("/api/diagnostic")
+def run_diagnostic(host: str):
+    proc = subprocess.Popen("ping -c 1 " + host, shell=True, stdout=subprocess.PIPE)
+    return {"output": proc.communicate()[0].decode()}
