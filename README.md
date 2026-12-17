@@ -31,7 +31,7 @@ CVSS v3.1 mengelompokkan skor 0,1 sampai 3,9 sebagai LOW, 4,0 sampai 6,9 sebagai
 Temuan pada image `python:3.8.5-buster` (Skenario B, SC-03):
 
 - Trivy mendeteksi OS `debian 10.5` dan memperingatkan: *"This OS version is no longer supported by the distribution"* dan *"The vulnerability detection may be insufficient because security updates are not provided"*. Artinya base image sudah EOL: tidak ada lagi pembaruan keamanan resmi, dan cakupan pemindaian pun tidak lengkap.
-- Total temuan HIGH/CRITICAL pada image tersebut: [ISI: angka pada baris `Total: N (HIGH: x, CRITICAL: y)` di log SC-03]. Daftar CVE mencakup paket OS dan pustaka Python, misalnya `starlette 0.38.6` (CVE-2024-47874, CVE-2026-48818, CVE-2026-54283), `setuptools` (CVE-2025-47273), dan `wheel` (CVE-2022-40898).
+- Temuan HIGH/CRITICAL pada image tersebut sangat banyak: tabel CVE pada log Gate 3 melewati 5.000 baris (lihat SC-03 dan `trivy-image-report.json`), sehingga gerbang berhenti dengan `exit code 1`. Daftar CVE mencakup paket OS dan pustaka Python, misalnya `starlette 0.38.6` (CVE-2024-47874, CVE-2026-48818, CVE-2026-54283), `setuptools` (CVE-2025-47273), dan `wheel` (CVE-2022-40898).
 
 Mitigasi yang diterapkan dengan migrasi ke `python:3.12-slim`:
 
@@ -82,6 +82,20 @@ Keterangan: PASS berarti perilaku yang diharapkan terbukti. Untuk SEC-02, SEC-03
 ![SC-05 Gitleaks](docs/screenshots/sc05-tahap5-mandiri-custom-rules.png)
 ![SC-05 Semgrep](docs/screenshots/sc05b-tahap5-mandiri-semgrep-blocked.png)
 
+### Bukti tambahan: penutupan PR dan sinkronisasi
+
+SC-06: run #15 pada PR #6, ketiga gerbang hijau dan 3 artefak terunggah.
+![SC-06](docs/screenshots/sc06-pr6-run15-gates-hijau.png)
+
+SC-07: PR #6 (laporan) ter-merge setelah 4 checks lulus.
+![SC-07](docs/screenshots/sc07-pr6-merged.png)
+
+SC-08: PR #5 (simulasi pelanggaran Latihan Mandiri) berstatus Closed, tidak di-merge.
+![SC-08](docs/screenshots/sc08-pr5-closed-tanpa-merge.png)
+
+SC-09: branch `main` lokal disinkronkan (`git pull`, fast-forward ke `aedfa74`).
+![SC-09](docs/screenshots/sc09-sinkronisasi-main-lokal.png)
+
 ## 4. Riwayat Pull Request
 
 | PR | Isi | Hasil gerbang | Status akhir |
@@ -91,6 +105,7 @@ Keterangan: PASS berarti perilaku yang diharapkan terbukti. Untuk SEC-02, SEC-03
 | #3 | Skenario B: base image rentan, lalu remediasi dan langkah tabel CVE di log Gate 3 | Gate 3 merah, setelah remediasi hijau | Merge setelah hijau |
 | #4 | Aturan kustom Gitleaks dan gerbang Semgrep | Hijau | Merge |
 | #5 | Simulasi token kustom dan `shell=True` | Gate 1 merah, Gate 2 merah | Ditutup tanpa merge |
+| #6 | Laporan ini (`README.md`) dan bukti screenshot SC-02 s.d. SC-05 | Commit pertama: Gate 1 merah (kunci tiruan tertulis di README, 2 temuan). Setelah commit ditulis ulang tanpa kunci: Gate 1, 2, 3 hijau (run #15) | Squash and merge |
 
 ## 5. Penyimpangan dari Modul dan Catatan Jujur
 
@@ -103,6 +118,8 @@ Keterangan: PASS berarti perilaku yang diharapkan terbukti. Untuk SEC-02, SEC-03
 7. **Dua PR sempat ter-merge dalam keadaan belum hijau** (#1 dan #2) sebelum ruleset `protect-main` dipasang. Hal ini dicatat apa adanya; sesudah aturan aktif, tidak terjadi lagi.
 8. **Gate 3 ikut merah pada Skenario A.** Penyebabnya secret scanner bawaan Trivy yang menemukan kunci tiruan di dalam image. Ini memberi pertahanan berlapis: kebocoran yang sama tertangkap di riwayat Git (Gate 1) dan di dalam artefak image (Gate 3).
 9. **Kendala lingkungan (di luar kode):** DNS dan IPv6 pada WSL2 sempat menyebabkan `docker pull` dan `git pull` gagal; diatasi dengan mengatur DNS di `systemd-resolved` dan menonaktifkan IPv6. Peringatan "Node.js 20 is deprecated" pada anotasi Actions bersifat informasi dan tidak memengaruhi hasil.
+
+10. **Gitleaks memblokir laporan sendiri.** Pada PR #6, commit pertama berisi kunci tiruan `AKIA...` yang tertulis lengkap di README (baris tabel SEC-02 dan bagian penyimpangan), sehingga Gate 1 merah (`leaks found: 2`, rule `aws-access-token`). Karena Gitleaks memindai setiap commit pada PR, menghapus kunci lewat commit baru tidak cukup. Commit ditulis ulang (`git reset --soft`, kunci diganti `AKIA-REDACTED`, `git push --force-with-lease` pada branch dokumentasi, bukan `main`), lalu seluruh gerbang hijau. Pelajaran: gerbang ini berlaku juga untuk dokumentasi, dan kunci asli yang pernah ter-commit harus dicabut, bukan hanya dihapus.
 
 ## 6. Artefak Audit
 
